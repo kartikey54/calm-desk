@@ -1,8 +1,8 @@
 # Calm Desk
 
-I lose track of my body when I work. I notice the tight chest and the fast breathing an hour too late.
+When you are deep in work, it is easy to miss what your body is doing. The tight chest and the fast breathing show up an hour before you notice them.
 
-Calm Desk is a focus timer that notices for me. It reads breathing and pulse from the webcam with the [Presage SmartSpectra SDK](https://github.com/Presage-Security/SmartSpectra). It runs a quiet breathing circle. If my breathing or pulse goes up and stays up, it offers one minute of slow breathing. Then it gets out of the way.
+Calm Desk is a focus timer that notices for you. It reads breathing and pulse from the webcam with the [Presage SmartSpectra SDK](https://github.com/Presage-Security/SmartSpectra). It runs a quiet breathing circle. If your breathing or pulse goes up and stays up, it offers one minute of slow breathing. Then it gets out of the way.
 
 It is a wellbeing helper, not a medical device.
 
