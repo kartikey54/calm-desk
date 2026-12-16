@@ -16,7 +16,7 @@ Demo video (2.5 min): see the [latest release](https://github.com/kartikey54/cal
 - **Breathing circle.** It starts at your own breathing rate and slows gently toward 6 breaths a minute.
 - **Focus timer.** A 25 minute session by default (`--focus 50` for longer).
 - **Plain-language camera hints.** Every SmartSpectra validation code becomes a short sentence, like "It is too dark. Turn on a light in front of you."
-- **Gentle nudges.** The first minute of trusted readings sets your baseline. A rise of 4 breaths or 10 beats per minute that lasts 45 seconds gets one offer. At most one nudge every 5 minutes. Short spikes are ignored.
+- **Gentle nudges.** The first minute of trusted readings sets your baseline. Old readings (over 10 seconds) and readings taken while the face check fails never trigger a nudge. A rise of 4 breaths or 10 beats per minute that lasts 45 seconds gets one offer. At most one nudge every 5 minutes. Short spikes are ignored.
 - **Honest numbers.** Readings below the SDK's own confidence bar (45 for breathing, 40 for pulse) are not used. Early breathing rates without a confidence score are shown as "early estimate". They can start the pacer, but never trigger a nudge.
 
 ## Accessibility
@@ -29,10 +29,11 @@ Demo video (2.5 min): see the [latest release](https://github.com/kartikey54/cal
 
 ## Privacy
 
-- Video is processed on this computer by the SDK. The app never shows, saves or sends a frame.
+- The SmartSpectra SDK reads the camera inside the app's own process. Calm Desk never shows, saves or uploads a frame.
+- Closing the last page stops the session and the camera. Only the page itself can start a session (other sites get a 403).
 - The page only receives numbers. Nothing is stored unless you pass `--record`, which saves the numbers (never video) to a local file you choose.
-- SDK session telemetry is turned off (`enableTelemetry: false`). See Presage's [telemetry and privacy notes](https://smartspectra.presagetech.com/docs/telemetry-and-privacy).
-- The SDK checks the API key with Presage's servers. That is the only network call from the app's side.
+- SDK session telemetry is turned off (`enableTelemetry: false`). Presage says its telemetry never carries frames or measured values. See the [telemetry and privacy notes](https://smartspectra.presagetech.com/docs/telemetry-and-privacy).
+- The SDK checks the API key with Presage and downloads its models on first run.
 
 ## Run it
 
@@ -73,7 +74,7 @@ camera or file -> SmartSpectra SDK -> src/presage.js -> src/engine.js -> server.
 
 There was nobody at my desk when I recorded the demo, so part one runs a free [Pexels stock clip](https://www.pexels.com/video/4052826/) of a person at a laptop through the SDK in real time. Those are real SmartSpectra readings from that video. The file `samples/desk-session.jsonl` is the recording of those numbers.
 
-Part two replays `samples/simulated-rise.jsonl`. Those numbers are made up by `scripts/make-simulated.mjs` to show the nudge. The app labels them "Simulated readings, not a person" on screen.
+Part two replays `samples/simulated-rise.jsonl`. Those numbers are made up by `scripts/make-simulated.mjs` to show the nudge. The app shows a big banner, "Simulated readings, not a real person", while they play.
 
 ## License
 

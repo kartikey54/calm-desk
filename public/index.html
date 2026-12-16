@@ -13,12 +13,14 @@
     <p class="source" id="source">Not started</p>
   </header>
 
+  <p id="sim-banner" class="sim-banner" role="note" hidden>Simulated readings, not a real person. For showing the nudge only.</p>
+
   <section id="consent" class="card" aria-labelledby="consent-h">
     <h2 id="consent-h">Before we start</h2>
     <ul>
       <li>Calm Desk uses your camera to read your breathing and pulse.</li>
-      <li>Video stays on this computer. It is never shown, saved or sent.</li>
-      <li>Only the numbers are used, and they vanish when you close the page.</li>
+      <li>Calm Desk never shows, saves or uploads your video. Only the numbers reach this page.</li>
+      <li>The numbers vanish when you stop. Closing the page turns the camera off.</li>
       <li>This is a wellbeing helper, not a medical device.</li>
     </ul>
     <label class="check"><input type="checkbox" id="sound"> Soft sound cues for breathing in and out</label>
@@ -49,7 +51,7 @@
     <button id="stop">End session</button>
   </section>
 
-  <section id="summary" class="card" hidden aria-live="polite"></section>
+  <section id="summary" class="card" hidden aria-live="polite" tabindex="-1"></section>
 </main>
 <script src="/app.js" type="module"></script>
 </body>

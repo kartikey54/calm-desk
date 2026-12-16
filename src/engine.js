@@ -8,6 +8,7 @@ export const DEFAULTS = {
   breathRiseThreshold: 4,      // breaths/min above baseline that counts as a rise
   pulseRiseThreshold: 10,      // beats/min above baseline that counts as a rise
   riseHoldSec: 45,             // a rise must last this long before we nudge
+  staleSec: 10,                // readings older than this are not used for nudges
   nudgeCooldownSec: 300,       // at most one nudge per 5 minutes
   baselineSec: 60,             // first minute of a session sets the baseline
   minBreathConfidence: 45,     // SDK "stable" bar for breathing rate
@@ -118,10 +119,12 @@ export class CalmEngine {
     const ready = this.baseT !== null && this.now - this.baseT > o.baselineSec && (base.breath !== null || base.pulse !== null);
     let rising = false;
     const reasons = [];
-    if (ready && this.breath && !this.breath.estimate && base.breath !== null && this.breath.value - base.breath >= o.breathRiseThreshold) {
+    const fresh = (r) => r && this.now - r.t <= o.staleSec;
+    const faceOk = this.hintCode === 0;
+    if (ready && faceOk && fresh(this.breath) && !this.breath.estimate && base.breath !== null && this.breath.value - base.breath >= o.breathRiseThreshold) {
       rising = true; reasons.push('breathing');
     }
-    if (ready && this.pulse && base.pulse !== null && this.pulse.value - base.pulse >= o.pulseRiseThreshold) {
+    if (ready && faceOk && fresh(this.pulse) && base.pulse !== null && this.pulse.value - base.pulse >= o.pulseRiseThreshold) {
       rising = true; reasons.push('pulse');
     }
     if (rising) { if (this.riseSince === null) this.riseSince = this.now; } else this.riseSince = null;
@@ -147,7 +150,8 @@ export class CalmEngine {
       hrv: this.hrv,
       baseline: base,
       state: !ready ? 'learning' : rising ? 'rising' : 'steady',
-      pacerBpm: pacer === null ? null : round1(pacer),
+      pacerBpm: pacer === null ? null : Math.round(pacer),
+      focusDone: focusLeft === 0,
       focusLeftSec: Math.round(focusLeft),
       nudge,
     };
@@ -155,4 +159,3 @@ export class CalmEngine {
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const round1 = (v) => Math.round(v * 10) / 10;

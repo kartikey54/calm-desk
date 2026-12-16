@@ -24,7 +24,7 @@ test('learns a baseline in the first minute, then reports steady', () => {
 
 test('nudges once after a sustained rise, then respects the cooldown', () => {
   const e = new CalmEngine();
-  const xs = [];
+  const xs = [{ t: 0, kind: 'validation', code: 0 }];
   for (let t = 0; t <= 60; t += 5) xs.push({ t, kind: 'breath', value: 12, confidence: 80 });
   for (let t = 65; t <= 200; t += 5) xs.push({ t, kind: 'breath', value: 18, confidence: 80 });
   const nudges = xs.map((s) => e.push(s).nudge).filter(Boolean);
@@ -46,6 +46,7 @@ test('pacer starts at the measured rate and slows toward six', () => {
   const e = new CalmEngine();
   assert.equal(e.push({ t: 0, kind: 'breath', value: 14, confidence: 80 }).pacerBpm, 14);
   assert.equal(e.tick(120).pacerBpm, 12);
+  assert.ok(Number.isInteger(e.tick(150).pacerBpm));
   assert.equal(e.tick(3600).pacerBpm, 6);
 });
 
@@ -71,4 +72,33 @@ test('early breathing estimates seed the pacer but never trigger nudges', () => 
   assert.equal(states.at(-1).breath.estimate, true);
   const f = new CalmEngine();
   assert.equal(f.push({ t: 0, kind: 'breath', value: 10, confidence: null }).pacerBpm, 10);
+});
+
+test('no nudge from stale readings or when the face is lost', () => {
+  const make = () => {
+    const e = new CalmEngine();
+    e.push({ t: 0, kind: 'validation', code: 0 });
+    for (let t = 0; t <= 60; t += 5) e.push({ t, kind: 'pulse', value: 70, confidence: 80 });
+    return e;
+  };
+  // face lost while pulse is high
+  const a = make();
+  a.push({ t: 65, kind: 'pulse', value: 90, confidence: 80 });
+  a.push({ t: 66, kind: 'validation', code: 1 });
+  const na = [];
+  for (let t = 67; t <= 200; t += 5) { na.push(a.push({ t, kind: 'pulse', value: 90, confidence: 80 }).nudge); }
+  assert.equal(na.filter(Boolean).length, 0);
+  // one high reading, then silence: it goes stale
+  const b = make();
+  b.push({ t: 65, kind: 'pulse', value: 90, confidence: 80 });
+  const nb = [];
+  for (let t = 66; t <= 200; t += 1) nb.push(b.tick(t).nudge);
+  assert.equal(nb.filter(Boolean).length, 0);
+});
+
+test('focus block reports done at zero', () => {
+  const e = new CalmEngine({ focusMinutes: 1 });
+  e.push({ t: 0, kind: 'validation', code: 0 });
+  assert.equal(e.tick(30).focusDone, false);
+  assert.equal(e.tick(61).focusDone, true);
 });

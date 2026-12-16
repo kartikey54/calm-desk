@@ -36,8 +36,14 @@ let running = false;
 const broadcast = (obj) => { const line = `data: ${JSON.stringify(obj)}\n\n`; for (const c of clients) c.write(line); };
 const publish = (state) => broadcast({ type: 'state', source: sourceLabel, running, ...state });
 
+let starting = false;
 async function start() {
-  if (running) return;
+  if (running || starting) return;
+  starting = true;
+  try { await begin(); } finally { starting = false; }
+}
+
+async function begin() {
   engine = new CalmEngine({ focusMinutes, ...timing });
   if (replay) source = replaySource(replay, { speed });
   else {
@@ -62,7 +68,7 @@ async function stop() {
   recorder?.end(); recorder = null;
   const s = source; source = null;
   await s?.stop();
-  broadcast({ type: 'stopped', summary: { minutes: Math.round(engine.now / 6) / 10, nudges: engine.nudges.length, baseline: engine.baseline() } });
+  broadcast({ type: 'stopped', summary: { recorded: !!record, minutes: Math.round(engine.now / 6) / 10, nudges: engine.nudges.length, baseline: engine.baseline() } });
 }
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -71,18 +77,27 @@ const server = http.createServer(async (req, res) => {
     if (req.url === '/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       res.write(`data: ${JSON.stringify({ type: 'hello', source: sourceLabel, running })}\n\n`);
-      clients.add(res); req.on('close', () => clients.delete(res));
+      clients.add(res);
+      // Closing the last tab stops the camera: no monitoring without a page open.
+      req.on('close', () => { clients.delete(res); if (clients.size === 0) stop(); });
       return;
+    }
+    if (req.method === 'POST') {
+      // Only this page may start or stop a session. Other sites cannot skip the consent screen.
+      const origin = req.headers.origin;
+      if (req.headers['x-calm-desk'] !== '1' || (origin && origin !== `http://127.0.0.1:${PORT}` && origin !== `http://localhost:${PORT}`)) {
+        res.writeHead(403, { 'content-type': 'text/plain' }).end('forbidden'); return;
+      }
     }
     if (req.method === 'POST' && req.url === '/start') { await start(); res.writeHead(204).end(); return; }
     if (req.method === 'POST' && req.url === '/stop') { await stop(); res.writeHead(204).end(); return; }
     const rel = req.url === '/' ? 'index.html' : decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
     const p = path.join(dir, 'public', rel);
-    if (!p.startsWith(path.join(dir, 'public')) || !fs.existsSync(p)) { res.writeHead(404).end('not found'); return; }
+    if (!p.startsWith(path.join(dir, 'public') + path.sep) || !fs.existsSync(p) || !fs.statSync(p).isFile()) { res.writeHead(404).end('not found'); return; }
     res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' });
-    fs.createReadStream(p).pipe(res);
+    fs.createReadStream(p).on('error', () => res.destroy()).pipe(res);
   } catch (e) {
-    res.writeHead(500, { 'content-type': 'text/plain' }).end(e.message);
+    if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }); res.end(e.message);
   }
 });
 
