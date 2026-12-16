@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calm Desk</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Calm Desk</h1>
+    <p class="source" id="source">Not started</p>
+  </header>
+
+  <section id="consent" class="card" aria-labelledby="consent-h">
+    <h2 id="consent-h">Before we start</h2>
+    <ul>
+      <li>Calm Desk uses your camera to read your breathing and pulse.</li>
+      <li>Video stays on this computer. It is never shown, saved or sent.</li>
+      <li>Only the numbers are used, and they vanish when you close the page.</li>
+      <li>This is a wellbeing helper, not a medical device.</li>
+    </ul>
+    <label class="check"><input type="checkbox" id="sound"> Soft sound cues for breathing in and out</label>
+    <button id="go" class="primary">I agree, start a focus session</button>
+    <p class="small">Press Space to start or stop at any time.</p>
+  </section>
+
+  <section id="live" hidden>
+    <p id="hint" class="hint" role="status" aria-live="polite">Getting ready.</p>
+
+    <div class="pacer-wrap">
+      <div id="pacer" class="pacer" aria-hidden="true"><span id="phase">Wait</span></div>
+      <p id="pacer-text" class="pacer-text" aria-live="polite">The breathing guide starts once your breathing is read.</p>
+    </div>
+
+    <div class="stats" aria-label="Live readings">
+      <div class="stat"><span class="label">Breathing</span><span class="value" id="breath">--</span><span class="unit">per minute</span><span class="conf" id="breath-c"></span></div>
+      <div class="stat"><span class="label">Pulse</span><span class="value" id="pulse">--</span><span class="unit">beats per minute</span><span class="conf" id="pulse-c"></span></div>
+      <div class="stat"><span class="label">Focus left</span><span class="value" id="focus">25:00</span><span class="unit" id="state">learning your baseline</span></div>
+    </div>
+
+    <div id="nudge" class="card nudge" role="alert" hidden>
+      <p id="nudge-text"></p>
+      <button id="breathe" class="primary">Yes, one minute</button>
+      <button id="dismiss">Not now</button>
+    </div>
+
+    <button id="stop">End session</button>
+  </section>
+
+  <section id="summary" class="card" hidden aria-live="polite"></section>
+</main>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

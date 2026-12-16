@@ -1,0 +1,20 @@
+{
+  "name": "calm-desk",
+  "version": "1.0.0",
+  "description": "A calm focus timer and breathing guide driven by SmartSpectra webcam vitals",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@smartspectra/node-sdk": "^3.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
