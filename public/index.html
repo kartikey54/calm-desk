@@ -13,19 +13,19 @@
     <p class="source" id="source">Not started</p>
   </header>
 
-  <p id="sim-banner" class="sim-banner" role="note" hidden>Simulated readings, not a real person. For showing the nudge only.</p>
+  <p id="sim-banner" class="sim-banner" role="note" hidden>Simulated readings, not a real person. For showing the full loop only.</p>
 
   <section id="consent" class="card" aria-labelledby="consent-h">
     <h2 id="consent-h">Before we start</h2>
     <ul>
-      <li>Calm Desk uses your camera to read your breathing and pulse.</li>
+      <li>Calm Desk uses your camera to read your breathing, pulse, blinking and whether you are talking.</li>
       <li>Calm Desk never shows, saves or uploads your video. Only the numbers reach this page.</li>
-      <li>The numbers vanish when you stop. Closing the page turns the camera off.</li>
+      <li>The numbers vanish when you stop. The camera turns off when the focus block ends or you close the page.</li>
       <li>This is a wellbeing helper, not a medical device.</li>
     </ul>
     <label class="check"><input type="checkbox" id="sound"> Soft sound cues for breathing in and out</label>
     <button id="go" class="primary">I agree, start a focus session</button>
-    <p class="small">Press Space to start or stop at any time.</p>
+    <p class="small">Press Space to start. Use the End session button to stop.</p>
   </section>
 
   <section id="live" hidden>
@@ -36,9 +36,19 @@
       <p id="pacer-text" class="pacer-text" aria-live="polite">The breathing guide starts once your breathing is read.</p>
     </div>
 
+    <figure class="wave-wrap">
+      <canvas id="wave" class="wave" role="img" aria-label="Your chest movement from the camera, drawn over the guide's rhythm"></canvas>
+      <figcaption><span class="key solid"></span> your chest movement (SmartSpectra) <span class="key dashed"></span> the guide</figcaption>
+      <p id="match" class="match" aria-live="off">Your breath wave appears here after about 20 seconds.</p>
+    </figure>
+
+    <p id="breathe-status" class="breathe-status" role="status" hidden></p>
+    <button id="breathe-now">One minute of slow breathing</button>
+
     <div class="stats" aria-label="Live readings">
       <div class="stat"><span class="label">Breathing</span><span class="value" id="breath">--</span><span class="unit">per minute</span><span class="conf" id="breath-c"></span></div>
       <div class="stat"><span class="label">Pulse</span><span class="value" id="pulse">--</span><span class="unit">beats per minute</span><span class="conf" id="pulse-c"></span></div>
+      <div class="stat"><span class="label">HRV (RMSSD)</span><span class="value" id="hrv">--</span><span class="unit">milliseconds</span><span class="conf" id="hrv-c"></span></div>
       <div class="stat"><span class="label">Focus left</span><span class="value" id="focus">25:00</span><span class="unit" id="state">learning your baseline</span></div>
     </div>
 
@@ -46,6 +56,17 @@
       <p id="nudge-text"></p>
       <button id="breathe" class="primary">Yes, one minute</button>
       <button id="dismiss">Not now</button>
+    </div>
+
+    <div id="check" class="card check-card" role="status" tabindex="-1" hidden>
+      <h2>Did it help?</h2>
+      <p id="check-text"></p>
+      <button id="check-ok">Back to work</button>
+    </div>
+
+    <div id="eye" class="card nudge" role="status" hidden>
+      <p id="eye-text"></p>
+      <button id="eye-ok">Done</button>
     </div>
 
     <button id="stop">End session</button>

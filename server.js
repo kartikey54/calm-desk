@@ -3,6 +3,7 @@
 //   node server.js --file clip.mp4     a video file through the SDK, in real time
 //   node server.js --replay s.jsonl    replay a recorded session (no SDK, no key)
 //   --demo-timing shortens baseline/hold times for short demo clips
+//   --open opens the page in your browser
 //   add --record s.jsonl to save the normalized readings (numbers only, never frames)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -21,7 +22,8 @@ const record = opt('--record');
 const focusMinutes = Number(opt('--focus') || 25);
 const speed = Number(opt('--speed') || 1);
 // --demo-timing shortens the baseline and hold times so a short clip can show the full loop.
-const timing = args.includes('--demo-timing') ? { baselineSec: 12, riseHoldSec: 8, nudgeCooldownSec: 60 } : {};
+const timing = args.includes('--demo-timing')
+  ? { baselineSec: 12, riseHoldSec: 8, nudgeCooldownSec: 60, breatheSec: 30, settleSec: 8, eyeWindowSec: 20, eyeCooldownSec: 60 } : {};
 
 const sourceLabel = replay ? (/simulated/.test(replay) ? `Simulated readings, not a person (${path.basename(replay)})` : `Replay of a recorded session (${path.basename(replay)})`)
   : file ? `Video file through SmartSpectra (${path.basename(file)})` : 'Live camera through SmartSpectra';
@@ -53,22 +55,28 @@ async function begin() {
     source = await createSource({ apiKey, file });
   }
   if (record) recorder = fs.createWriteStream(record, { flags: 'w' });
-  source.on('sample', (s) => { recorder?.write(JSON.stringify(s) + '\n'); publish(engine.push(s)); });
+  source.on('sample', (s) => { recorder?.write(JSON.stringify(s) + '\n'); update(engine.push(s)); });
   source.on('error', (e) => broadcast({ type: 'error', message: e.message }));
-  source.on('end', () => { broadcast({ type: 'end' }); stop(); });
+  source.on('end', () => { broadcast({ type: 'end' }); stop('end'); });
   running = true;
   source.start();
-  ticker = setInterval(() => publish(engine.tick(Date.now() / 1000)), 1000);
+  ticker = setInterval(() => update(engine.tick(Date.now() / 1000)), 1000);
 }
 
-async function stop() {
+// When the focus block ends, the camera turns off on its own.
+function update(state) {
+  publish(state);
+  if (state.focusDone && running) stop('focus');
+}
+
+async function stop(reason = 'user') {
   if (!running) return;
   running = false;
   clearInterval(ticker);
   recorder?.end(); recorder = null;
   const s = source; source = null;
   await s?.stop();
-  broadcast({ type: 'stopped', summary: { recorded: !!record, minutes: Math.round(engine.now / 6) / 10, nudges: engine.nudges.length, baseline: engine.baseline() } });
+  broadcast({ type: 'stopped', summary: { recorded: !!record, reason, ...engine.summary() } });
 }
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -91,6 +99,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.url === '/start') { await start(); res.writeHead(204).end(); return; }
     if (req.method === 'POST' && req.url === '/stop') { await stop(); res.writeHead(204).end(); return; }
+    if (req.method === 'POST' && req.url === '/breathe') {
+      if (!running) { res.writeHead(409).end('not running'); return; }
+      engine.beginBreathing(); publish(engine.evaluate()); res.writeHead(204).end(); return;
+    }
     const rel = req.url === '/' ? 'index.html' : decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
     const p = path.join(dir, 'public', rel);
     if (!p.startsWith(path.join(dir, 'public') + path.sep) || !fs.existsSync(p) || !fs.statSync(p).isFile()) { res.writeHead(404).end('not found'); return; }
@@ -101,5 +113,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => console.log(`Calm Desk on http://127.0.0.1:${PORT}  (${sourceLabel})`));
+server.listen(PORT, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${PORT}`;
+  console.log(`Calm Desk on ${url}  (${sourceLabel})`);
+  if (args.includes('--open')) {
+    const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
+    import('node:child_process').then(({ spawn }) => spawn(cmd, [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref());
+  }
+});
+process.on('SIGTERM', async () => { await stop(); process.exit(0); });
 process.on('SIGINT', async () => { await stop(); process.exit(0); });

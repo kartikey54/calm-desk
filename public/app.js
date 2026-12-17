@@ -1,49 +1,74 @@
 const $ = (id) => document.getElementById(id);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let running = false, pacerBpm = null, pacerTimer = null, inhale = true, audio = null;
-let breatheUntil = 0, nextBpm = null, lastHint = '', focusAnnounced = false;
+let nextBpm = null, lastHint = '', lastPacerText = '', breathePhaseStart = 0;
+let wave = null, breathingActive = false;
 
 const es = new EventSource('/events');
 es.onmessage = (ev) => {
   const m = JSON.parse(ev.data);
   if (m.source) { $('source').textContent = m.source; $('sim-banner').hidden = !/^Simulated/.test(m.source); }
   if (m.type === 'state') render(m);
-  if (m.type === 'error') $('hint').textContent = m.message;
+  if (m.type === 'error') say($('hint'), m.message);
   if (m.type === 'stopped') showSummary(m.summary);
 };
 
-function fmt(v) { return v == null ? '--' : Math.round(v); }
-function conf(r) { if (!r) return 'waiting for a steady reading'; return r.confidence == null ? 'early estimate' : `confidence ${Math.round(r.confidence)}%`; }
+const fmt = (v) => (v == null ? '--' : Math.round(v));
+const conf = (r) => (!r ? 'waiting for a steady reading' : r.confidence == null ? 'early estimate' : `confidence ${Math.round(r.confidence)}%`);
+const say = (el, text) => { el.textContent = text; if (el.id === 'hint') lastHint = text; };
 
 function render(s) {
-  if (s.hint !== lastHint) { $('hint').textContent = s.hint; lastHint = s.hint; }
+  if (s.hint !== lastHint) say($('hint'), s.hint);
   $('breath').textContent = fmt(s.breath?.value);
   $('pulse').textContent = fmt(s.pulse?.value);
+  $('hrv').textContent = fmt(s.hrv?.value);
   $('breath-c').textContent = conf(s.breath);
   $('pulse-c').textContent = conf(s.pulse);
+  $('hrv-c').textContent = s.hrv ? 'steady reading' : 'takes a few minutes';
   const left = s.focusLeftSec;
   $('focus').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-  $('state').textContent = { learning: 'learning your baseline', steady: 'steady, keep going', rising: 'a little tense' }[s.state];
-  const want = Date.now() < breatheUntil ? 6 : s.pacerBpm;
-  if (want && pacerBpm === null) setPacer(want);
-  else if (want && want !== pacerBpm) nextBpm = want; // applied at the start of the next breath
-  if (s.focusDone && !focusAnnounced) { focusAnnounced = true; $('hint').textContent = lastHint = 'Focus block done. Take a short break.'; }
+  $('state').textContent = { learning: 'learning your baseline', steady: 'steady, keep going', rising: 'a little tense', talking: 'you are talking', breathing: 'slow breathing' }[s.state];
+
+  // A new pace always waits for the start of the next breath, so the circle never jumps.
+  if (s.pacerBpm && pacerBpm === null) setPacer(s.pacerBpm);
+  else if (s.pacerBpm && s.pacerBpm !== pacerBpm) nextBpm = s.pacerBpm;
+
+  wave = s.wave;
+  const match = s.wave?.match;
+  $('match').textContent = match == null
+    ? (s.wave?.recent?.length > 2 ? 'Measuring how well your breathing matches the guide.' : 'Your breath wave appears here after about 20 seconds.')
+    : `In step with the guide: ${match}%` + (s.wave.pace ? `. Your wave says about ${fmt(s.wave.pace)} breaths a minute.` : '.');
+
+  breathingActive = !!s.breathing;
+  $('breathe-now').disabled = breathingActive;
+  if (s.breathing) {
+    $('breathe-status').hidden = false;
+    $('breathe-status').textContent = s.breathing.leftSec > 0
+      ? `Slow breathing: ${s.breathing.leftSec} seconds left. Follow the circle.`
+      : `Done. Measuring how you settled: ${s.breathing.settling} seconds.`;
+  } else $('breathe-status').hidden = true;
+
+  if (s.check) {
+    $('check-text').textContent = s.check.text;
+    $('check').hidden = false;
+    $('check').focus();
+  }
   if (s.nudge) { $('nudge-text').textContent = s.nudge.text; $('nudge').hidden = false; $('breathe').focus(); }
+  if (s.eyeCue) { $('eye-text').textContent = s.eyeCue.text; $('eye').hidden = false; }
 }
 
 function setPacer(bpm) {
   pacerBpm = bpm; nextBpm = null;
   const half = 60000 / bpm / 2;
   $('pacer').style.transitionDuration = `${half}ms`;
-  $('pacer-text').textContent = bpm > 6
-    ? `Breathe with the circle: ${bpm} breaths a minute, slowing gently.`
-    : 'Breathe with the circle: 6 slow breaths a minute.';
+  const text = bpm > 6 ? `Breathe with the circle: ${bpm} breaths a minute, slowing gently.` : 'Breathe with the circle: 6 slow breaths a minute.';
+  if (text !== lastPacerText) { $('pacer-text').textContent = lastPacerText = text; }
   clearTimeout(pacerTimer);
   inhale = false;
   const step = () => {
-    // A new pace only starts at the beginning of a breath, so the rhythm never jumps.
     if (!inhale && nextBpm !== null && nextBpm !== pacerBpm) { setPacer(nextBpm); return; }
     inhale = !inhale;
+    if (inhale) breathePhaseStart = performance.now();
     $('phase').textContent = inhale ? 'In' : 'Out';
     if (!reduceMotion) $('pacer').classList.toggle('in', inhale);
     if (audio) tone(inhale ? 392 : 294);
@@ -51,6 +76,43 @@ function setPacer(bpm) {
   };
   step();
 }
+
+// Live chest wave from the SDK (solid) with the guide's rhythm (dashed) over the last 15 seconds.
+function draw() {
+  const c = $('wave'), g = c.getContext('2d');
+  const w = (c.width = c.clientWidth * devicePixelRatio), h = (c.height = c.clientHeight * devicePixelRatio);
+  g.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  if (pacerBpm) {
+    g.strokeStyle = css.getPropertyValue('--soft'); g.setLineDash([6 * devicePixelRatio, 6 * devicePixelRatio]); g.lineWidth = 2 * devicePixelRatio;
+    g.beginPath();
+    const period = 60 / pacerBpm, now = performance.now();
+    for (let x = 0; x <= w; x += 4) {
+      const ago = (1 - x / w) * 15; // seconds before now
+      const phase = ((now - breathePhaseStart) / 1000 - ago) / period;
+      const y = h / 2 + Math.cos(Math.PI * 2 * phase) * h * 0.32; // top = full breath in
+      x ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke(); g.setLineDash([]);
+  }
+  const pts = wave?.recent;
+  if (pts?.length > 2) {
+    const end = pts.at(-1)[0];
+    const vs = pts.map((p) => p[1]);
+    const lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+    g.strokeStyle = css.getPropertyValue('--accent'); g.lineWidth = 3 * devicePixelRatio;
+    g.beginPath();
+    pts.forEach(([t, v], i) => {
+      const x = w - ((end - t) / 15) * w;
+      const y = h * 0.9 - ((v - lo) / span) * h * 0.8;
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.stroke();
+  }
+}
+// With reduced motion the wave still updates, once a second instead of smoothly.
+if (reduceMotion) setInterval(draw, 1000);
+else { const loop = () => { draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 
 function tone(freq) {
   const o = audio.createOscillator(), g = audio.createGain();
@@ -65,11 +127,12 @@ const post = (url) => fetch(url, { method: 'POST', headers: { 'x-calm-desk': '1'
 
 async function start() {
   if (running) return;
-  if ($('sound').checked) audio = new AudioContext();
-  $('consent').hidden = true; $('summary').hidden = true; $('live').hidden = false;
-  running = true; focusAnnounced = false;
+  if ($('sound').checked && !audio) audio = new AudioContext();
+  for (const id of ['consent', 'summary', 'nudge', 'check', 'eye']) $(id).hidden = true;
+  $('live').hidden = false;
+  running = true; pacerBpm = null; nextBpm = null; wave = null; lastHint = '';
   const res = await post('/start').catch((e) => ({ ok: false, text: async () => e.message }));
-  if (!res.ok) { running = false; $('hint').textContent = lastHint = `Could not start: ${await res.text()}`; }
+  if (!res.ok) { running = false; say($('hint'), `Could not start: ${await res.text()}`); }
 }
 
 async function stop() {
@@ -78,23 +141,50 @@ async function stop() {
   await post('/stop');
 }
 
+async function breatheMinute() {
+  $('nudge').hidden = true; $('check').hidden = true;
+  await post('/breathe');
+}
+
 function showSummary(sum) {
-  running = false; clearTimeout(pacerTimer); pacerBpm = null; nextBpm = null;
+  running = false; clearTimeout(pacerTimer); pacerBpm = null; nextBpm = null; wave = null;
   $('live').hidden = true;
   const b = sum.baseline;
-  const start = [b.breath != null && `breathing ${fmt(b.breath)} a minute`, b.pulse != null && `pulse ${fmt(b.pulse)}`].filter(Boolean).join(' and ');
-  $('summary').innerHTML = `<h2>Session done</h2><p>${sum.minutes} min. ${sum.nudges} calm-down nudge${sum.nudges === 1 ? '' : 's'}.</p>` +
-    `<p>${start ? `You started at ${start}.` : 'No steady reading this time.'}</p>` +
-    `<p class="small">${sum.recorded ? 'The numbers (never video) were saved to the file you chose with --record.' : 'Nothing was saved.'} Refresh to start again.</p>`;
-  $('summary').hidden = false;
-  $('summary').focus();
+  const startAt = [b.breath != null && `breathing ${fmt(b.breath)} a minute`, b.pulse != null && `pulse ${fmt(b.pulse)}`].filter(Boolean).join(' and ');
+  const lines = [];
+  lines.push(`${sum.reason === 'focus' ? 'Focus block done. The camera is off. ' : ''}${sum.minutes} min. ${sum.nudges} calm-down nudge${sum.nudges === 1 ? '' : 's'}.`);
+  lines.push(startAt ? `You started at ${startAt}.` : 'No steady reading this time.');
+  if (sum.checks.length) {
+    const helped = sum.checks.filter((c) => c.helped).length;
+    lines.push(`Slow breathing minutes: ${sum.checks.length}. Readings came down after ${helped} of them.`);
+    for (const c of sum.checks) lines.push(`- ${c.text}`);
+  }
+  if (sum.hrv) lines.push(`HRV (RMSSD) first ${fmt(sum.hrv.first)} ms, last ${fmt(sum.hrv.last)} ms.`);
+  if (sum.blinksPerMin != null) lines.push(`About ${sum.blinksPerMin} blinks a minute.`);
+  if (sum.talkPauses) lines.push(`Nudges paused ${sum.talkPauses} time${sum.talkPauses === 1 ? '' : 's'} while you talked.`);
+  const sec = $('summary');
+  sec.replaceChildren();
+  const h = document.createElement('h2'); h.textContent = 'Session done'; sec.append(h);
+  for (const l of lines) { const p = document.createElement('p'); p.textContent = l; sec.append(p); }
+  const note = document.createElement('p'); note.className = 'small';
+  note.textContent = sum.recorded ? 'The numbers (never video) were saved to the file you chose with --record.' : 'Nothing was saved.';
+  sec.append(note);
+  const again = document.createElement('button'); again.className = 'primary'; again.textContent = 'Start another session';
+  again.onclick = start; sec.append(again);
+  sec.hidden = false;
+  sec.focus();
 }
 
 $('go').onclick = start;
 $('stop').onclick = stop;
 $('dismiss').onclick = () => { $('nudge').hidden = true; };
-$('breathe').onclick = () => { $('nudge').hidden = true; breatheUntil = Date.now() + 60000; setPacer(6); };
+$('breathe').onclick = breatheMinute;
+$('breathe-now').onclick = breatheMinute;
+$('check-ok').onclick = () => { $('check').hidden = true; };
+$('eye-ok').onclick = () => { $('eye').hidden = true; };
+// Space starts a session from the consent screen. Stopping always needs the End button,
+// so a stray key press never ends a session.
 addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
-  e.preventDefault(); running ? stop() : start();
+  if (e.code !== 'Space' || running || $('consent').hidden || ['BUTTON', 'INPUT'].includes(e.target.tagName)) return;
+  e.preventDefault(); start();
 });
