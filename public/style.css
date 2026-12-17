@@ -40,6 +40,7 @@ button:disabled { opacity: .5; cursor: default; }
 .key.solid { border-top: 3px solid var(--accent); } .key.dashed { border-top: 2px dashed var(--soft); }
 .match { font-size: 20px; font-weight: 600; margin: 8px 0 0; }
 .breathe-status { text-align: center; font-size: 20px; margin: 14px 0 0; }
-#breathe-now { display: block; margin: 16px auto 0; }
+.row { margin-top: 16px; } .row button { margin: 0; }
 .check-card { border-left: 6px solid var(--accent); }
 [hidden] { display: none !important; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center; }

@@ -7,24 +7,36 @@
 //   validation                {t, kind, code}                                   only when it changes
 import { EventEmitter } from 'node:events';
 
+// Every metric we ask for, and what Calm Desk does with it. Nothing is requested and then ignored.
+// Not requested: ABDOMEN_BREATHING stayed empty in our SDK 3.5.0 runs; ARTERIAL_PRESSURE_TRACE is
+// not needed (we use the SDK's pulse rate); APNEA, BREATHING_AMPLITUDE and INHALE_EXHALE_RATIO are
+// marked "Unavailable" in the SDK's own docs (requesting them makes start fail), and in our runs
+// BREATHING_RATE_STRICT and PULSE_RATE_STRICT also failed configuration on the free tier. So Calm
+// Desk spots breath holds from the chest trace itself (see breathHold in src/engine.js).
+export const METRICS = [
+  'CHEST_BREATHING',       // live chest wave: drawn on screen, pace check, breath-hold cue
+  'BREATHING_RATE',        // breathing rate: baseline, rise, pacer start
+  'PULSE_RATE',            // pulse: baseline, rise, the "did it help?" check
+  'HRV',                   // heart rate variability (RMSSD): the "did it help?" check
+  'BLINKING',              // eye-break cue
+  'TALKING',               // hold nudges while you talk
+];
+
 export async function createSource({ apiKey, file, realtime = true }) {
-  const { SmartSpectraSDK, CameraSelection, MetricType, breathingMetrics, cardioMetrics, decodeMetrics } =
-    await import('@smartspectra/node-sdk');
+  const { SmartSpectraSDK, CameraSelection, MetricType, decodeMetrics } = await import('@smartspectra/node-sdk');
   const out = new EventEmitter();
   const sdk = new SmartSpectraSDK({
     apiKey,
-    // breathing: chest and belly traces + rate; cardio: pulse, pressure trace, HRV;
-    // face: blinking and talking (used to hold nudges while you talk, and for the eye-break cue).
-    requestedMetrics: [...breathingMetrics, ...cardioMetrics, MetricType.BLINKING, MetricType.TALKING],
+    requestedMetrics: METRICS.map((name) => MetricType[name]),
     enableTelemetry: false, // opt out of SDK session telemetry
   });
   const now = () => Date.now() / 1000;
-  const seen = new Set();
+  const lastTs = {}; // newest SDK timestamp sent per kind, so each reading goes out once
   const emit = (kind, m) => {
-    if (!m) return;
-    const key = `${kind}:${m.timestamp}`;
-    if (seen.has(key)) return;
-    seen.add(key);
+    if (!m || m.value == null) return;
+    const ts = Number(m.timestamp);
+    if (lastTs[kind] !== undefined && ts <= lastTs[kind]) return;
+    lastTs[kind] = ts;
     out.emit('sample', { t: now(), kind, value: m.value, confidence: m.confidence ?? null, stable: !!m.stable });
   };
 

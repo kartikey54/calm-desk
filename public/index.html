@@ -31,7 +31,7 @@
   <section id="live" hidden>
     <p id="hint" class="hint" role="status" aria-live="polite">Getting ready.</p>
 
-    <div class="pacer-wrap">
+    <div class="pacer-wrap" id="pacer-wrap">
       <div id="pacer" class="pacer" aria-hidden="true"><span id="phase">Wait</span></div>
       <p id="pacer-text" class="pacer-text" aria-live="polite">The breathing guide starts once your breathing is read.</p>
     </div>
@@ -43,7 +43,10 @@
     </figure>
 
     <p id="breathe-status" class="breathe-status" role="status" hidden></p>
-    <button id="breathe-now">One minute of slow breathing</button>
+    <div class="row">
+      <button id="breathe-now">One minute of slow breathing</button>
+      <button id="quiet-now" title="Same before and after check, with no guide, so you can compare">Quiet minute (to compare)</button>
+    </div>
 
     <div class="stats" aria-label="Live readings">
       <div class="stat"><span class="label">Breathing</span><span class="value" id="breath">--</span><span class="unit">per minute</span><span class="conf" id="breath-c"></span></div>
@@ -62,6 +65,11 @@
       <h2>Did it help?</h2>
       <p id="check-text"></p>
       <button id="check-ok">Back to work</button>
+    </div>
+
+    <div id="hold" class="card nudge" role="status" hidden>
+      <p id="hold-text"></p>
+      <button id="hold-ok">OK</button>
     </div>
 
     <div id="eye" class="card nudge" role="status" hidden>

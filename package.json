@@ -1,10 +1,10 @@
 {
   "name": "calm-desk",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A focus timer and breathing guide that reads your breath through the webcam with SmartSpectra, and checks whether its breathing nudge helped",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "start": "node server.js --open",
     "demo": "node server.js --replay samples/simulated-rise.jsonl --demo-timing --open",
     "demo:real": "node server.js --replay samples/desk-session.jsonl --open",

@@ -23,7 +23,7 @@ const focusMinutes = Number(opt('--focus') || 25);
 const speed = Number(opt('--speed') || 1);
 // --demo-timing shortens the baseline and hold times so a short clip can show the full loop.
 const timing = args.includes('--demo-timing')
-  ? { baselineSec: 12, riseHoldSec: 8, nudgeCooldownSec: 60, breatheSec: 30, settleSec: 8, eyeWindowSec: 20, eyeCooldownSec: 60 } : {};
+  ? { baselineSec: 12, riseHoldSec: 8, nudgeCooldownSec: 60, breatheSec: 30, settleSec: 8, afterSec: 10, eyeWindowSec: 20, eyeCooldownSec: 60, holdSec: 10, spreadSec: 15 } : {};
 
 const sourceLabel = replay ? (/simulated/.test(replay) ? `Simulated readings, not a person (${path.basename(replay)})` : `Replay of a recorded session (${path.basename(replay)})`)
   : file ? `Video file through SmartSpectra (${path.basename(file)})` : 'Live camera through SmartSpectra';
@@ -99,9 +99,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.url === '/start') { await start(); res.writeHead(204).end(); return; }
     if (req.method === 'POST' && req.url === '/stop') { await stop(); res.writeHead(204).end(); return; }
-    if (req.method === 'POST' && req.url === '/breathe') {
+    if (req.method === 'POST' && req.url.split('?')[0] === '/breathe') {
       if (!running) { res.writeHead(409).end('not running'); return; }
-      engine.beginBreathing(); publish(engine.evaluate()); res.writeHead(204).end(); return;
+      engine.beginBreathing({ guided: !req.url.includes('quiet=1') }); publish(engine.evaluate()); res.writeHead(204).end(); return;
     }
     const rel = req.url === '/' ? 'index.html' : decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
     const p = path.join(dir, 'public', rel);
