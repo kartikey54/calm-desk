@@ -16,7 +16,7 @@ It is a wellbeing helper, not a medical device.
 
 *Real SDK output: a stock video of a person at a laptop (top left), run through SmartSpectra in real time. Solid line: the SDK's chest breathing trace. Dashed line: the guide.*
 
-Demo video (under 2 min, captions): see the [latest release](https://github.com/kartikey54/calm-desk/releases/latest).
+Demo video (about 2 min, captions, no voiceover): see the [latest release](https://github.com/kartikey54/calm-desk/releases/latest).
 
 ## Try it in one minute, no API key
 
