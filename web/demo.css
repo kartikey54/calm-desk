@@ -1,0 +1,4 @@
+.demo-bar { background: #1f2a2e; color: #f4f1ea; padding: 0.6rem 1rem; font-size: 15px; line-height: 1.45; }
+.demo-bar p { margin: 0.2rem auto; max-width: 60rem; }
+.demo-bar a { color: #9fd8cf; }
+.demo-bar strong[aria-current] { color: #fff; text-decoration: underline; }

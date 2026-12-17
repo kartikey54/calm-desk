@@ -3,3 +3,4 @@ node_modules/
 *.webm
 .env
 my-session.jsonl
+_site/

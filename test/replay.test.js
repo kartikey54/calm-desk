@@ -72,3 +72,12 @@ test('real SDK run with a 16 s frozen frame (a stand-in for a held breath): one 
   const { e } = runFile('stock-freeze.jsonl');
   assert.equal(e.holds.length, 1);
 });
+
+test('npm run demo:real replays the 6-minute real recording, with default timing', () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const cmd = pkg.scripts['demo:real'];
+  assert.ok(!cmd.includes('--demo-timing'), 'real data always uses the real timing');
+  const file = cmd.match(/--replay (\S+)/)[1];
+  const rows = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.ok(rows.at(-1).t - rows[0].t > 5 * 60, 'longer than 5 minutes');
+});

@@ -7,7 +7,7 @@
     "test": "node --test test/*.test.js",
     "start": "node server.js --open",
     "demo": "node server.js --replay samples/simulated-rise.jsonl --demo-timing --open",
-    "demo:real": "node server.js --replay samples/desk-session.jsonl --open",
+    "demo:real": "node server.js --replay samples/stock-6min.jsonl --open",
     "simulate": "node scripts/make-simulated.mjs"
   },
   "keywords": [],

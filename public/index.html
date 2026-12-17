@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Calm Desk</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
@@ -13,7 +13,7 @@
     <p class="source" id="source">Not started</p>
   </header>
 
-  <p id="sim-banner" class="sim-banner" role="note" hidden>Simulated readings, not a real person. For showing the full loop only.</p>
+  <p id="sim-banner" class="sim-banner" role="note" hidden>Simulated readings, not a real person. For showing the full loop only. On real SDK recordings HRV never reached a trusted level, so real checks rely on pulse.</p>
 
   <section id="consent" class="card" aria-labelledby="consent-h">
     <h2 id="consent-h">Before we start</h2>
@@ -82,6 +82,6 @@
 
   <section id="summary" class="card" hidden aria-live="polite" tabindex="-1"></section>
 </main>
-<script src="/app.js" type="module"></script>
+<script src="app.js" type="module"></script>
 </body>
 </html>
