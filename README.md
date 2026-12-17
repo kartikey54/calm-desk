@@ -1,16 +1,18 @@
 # Calm Desk
 
-**A breathing nudge that checks whether it worked, and says so when it didn't.**
+**A breathing break that tells you if it actually worked.**
 
-When you are deep in work, it is easy to miss what your body is doing. The tight chest and the fast breathing show up an hour before you notice them.
+**[Try it in your browser](https://kartikey54.github.io/calm-desk/)**: no install, no camera, no key. It replays real SmartSpectra readings (and a labelled simulated session) through the real Calm Desk engine.
 
-Calm Desk is a focus timer that notices for you. It reads your breathing from the webcam with the [Presage SmartSpectra SDK](https://github.com/Presage-Security/SmartSpectra) and draws your chest movement next to a slow breathing guide. If your breathing or pulse goes up and stays up, it offers one minute of slow breathing. Then it checks whether that minute actually helped, using readings taken after the minute, and only says "it helped" when the change is bigger than the normal jitter in your own readings.
+![Calm Desk: a guided minute and a quiet minute, measured the same way](docs/cover-v3.png)
 
-It is a wellbeing helper, not a medical device.
+It is 3pm, the build is red, and you have been breathing fast for ten minutes without noticing. Calm Desk is a focus timer that watches for that. It reads your breathing from the webcam with the [Presage SmartSpectra SDK](https://github.com/Presage-Security/SmartSpectra) and draws your chest movement next to a slow breathing guide. If your breathing or pulse goes up and stays up, it offers one minute of slow breathing. Then it checks whether that minute helped, using readings taken after the minute, and only says "it helped" when the change is bigger than the normal jitter in your own readings.
 
-![Did the breathing break help? Calm Desk checks, and checks itself on real SDK data](docs/real-check.png)
+Most breathing tools guide you. Calm Desk also runs an honest before and after, with a do-nothing **quiet minute** to compare against.
 
-**What is new in this version:** I ran longer real SDK sessions and let them change the design. The old "did it help?" rule said yes 18% of the time on real data where nobody did anything. The new one says yes 5% of the time, and there is now a **quiet minute** button so you can compare a guided minute against doing nothing. Breathing rates now count when the SDK's own chest trace confirms them, and Calm Desk notices possible breath holds while you focus. Details and numbers: [docs/real-run.md](docs/real-run.md).
+**Who it is for:** people who find it hard to feel their own body signals (interoception), so they cannot tell whether a breathing exercise did anything. Calm Desk shows the breath they cannot feel, and answers "did it help?" from outside. It is a wellbeing helper, not a medical device.
+
+**What is new in this version:** a [no-install browser demo](https://kartikey54.github.io/calm-desk/), and both sides of the self-test. On real SDK data where nobody did anything, the old "did it help?" rule said yes on 7 of 39 overlapping checks (18%), the new one on 2 of 39 (5%). With a pulse drop added after the minute, it caught 8 beats 21% of the time and 12 beats 36% of the time: on jumpy readings it would rather say "No clear change" than guess. Details: [docs/real-run.md](docs/real-run.md).
 
 ![A stock video of a person at a laptop next to Calm Desk drawing the SDK's chest breathing trace](docs/live-pip.gif)
 
@@ -25,10 +27,10 @@ git clone https://github.com/kartikey54/calm-desk && cd calm-desk
 npm install
 npm run demo        # simulated readings that walk the whole loop, opens your browser
 npm run demo:real   # replay of 6 minutes of real SmartSpectra readings from a stock video
-node scripts/false-alarm.mjs   # how often "did it help?" says yes when nobody did anything
+node scripts/false-alarm.mjs   # false yes and hit rate of "did it help?" on real readings (takes a few minutes)
 ```
 
-Replays never load the SDK and never touch the camera. For the live camera, see [Run it live](#run-it-live).
+Replays never load the SDK and never touch the camera. The [browser demo](https://kartikey54.github.io/calm-desk/) is the same replay with no install (`web/shim.js` stands in for the server; built by `scripts/build-site.mjs`). For the live camera, see [Run it live](#run-it-live).
 
 ## Signals used
 
@@ -39,7 +41,7 @@ Calm Desk asks the SDK for exactly these metrics (`METRICS` in `src/presage.js`)
 | `CHEST_BREATHING` (`breathing.upperTrace`) | Drawn live next to the guide. Scored for how much of it moves at the guide's pace ("in step with the guide"). Its own pace confirms breathing rates that have no confidence yet. Its size spots possible breath holds. |
 | `BREATHING_RATE` + `stable` / confidence | Baseline, rise detection, the pacer's starting point. Counts when the SDK marks it stable, or when the chest trace agrees within 1.5 breaths a minute ("confirmed by your chest wave"). Otherwise shown as "early estimate". |
 | `PULSE_RATE` + `stable` / confidence | Baseline, rise detection and the "did it help?" verdict. |
-| `HRV` (RMSSD) + `stable` | Shown once steady, and used in the "did it help?" verdict only when steady. |
+| `HRV` (RMSSD) + `stable` | Shown once steady, and used in the "did it help?" verdict only when steady. On my real recordings it never got steady, so real checks so far rest on pulse. |
 | `TALKING` (`face.talking`) | Nudges wait while you talk and for 8 seconds after. The summary counts how many times a nudge actually waited. |
 | `BLINKING` (`face.blinking`) | If your blink rate drops well below your own start-of-session rate for a few minutes, a quiet "look far away for 20 seconds" cue. |
 | `validationStatus` | Every code becomes a short sentence ("It is too dark. Turn on a light in front of you."). No-face, motion and framing codes pause nudges. |

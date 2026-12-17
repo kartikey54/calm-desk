@@ -57,7 +57,7 @@ const hits = [3, 5, 8, 12].map((drop) => {
   return { drop, yes, of: k };
 });
 // Checks overlap: each one spans 110 s, and they start 5 s apart.
-const independent = Math.max(1, Math.floor((starts.at(-1) - starts[0] + 110) / 110));
+const independent = Math.max(1, Math.round((starts.at(-1) - starts[0] + 110) / 110));
 const pct = (a, b) => `${Math.round((100 * a) / b)}%`;
 const out = { file: String(file).split('/').pop(), minutes: +(dur / 60).toFixed(1), checks: n, independentWindows: independent, oldYes, newYes,
   pulseChangeMedian: +med(deltas).toFixed(1), pulseChangeMax: +Math.max(...deltas).toFixed(1), barMedian: +med(bars).toFixed(1), barMax: +Math.max(...bars).toFixed(1), hits };
